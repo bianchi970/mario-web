@@ -21,9 +21,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { tokenPersona } from '@/lib/persona';
 import { rispostaInoltrata } from '@/lib/inoltrata';
 import { scritturaConsentita } from '@/lib/scritture';
+import { tokenServizio } from '@/lib/token-servizio';
 
 const HUB_URL            = process.env.HUB_URL            || 'http://localhost:4001';
-const HUB_TOKEN          = process.env.HUB_TOKEN          || '';
 const REMOTE_BRIDGE_URL  = process.env.REMOTE_BRIDGE_URL  || '';
 const BRIDGE_RELAY_TOKEN = process.env.BRIDGE_RELAY_TOKEN || '';
 const HUB_ID             = process.env.HUB_ID             || '';
@@ -110,7 +110,9 @@ function buildHubHeaders(incoming: Headers, userToken: string, method: string): 
 function authPer(method: string, incomingAuth: string | null, userToken: string): string {
   if (incomingAuth) return incomingAuth;
   if (userToken) return `Bearer ${userToken}`;
-  if (isLettura(method) && HUB_TOKEN) return `Bearer ${HUB_TOKEN}`;
+  // Il token tecnico solo in casa: dal ponte tokenServizio() è vuoto (27/11/2026).
+  const tecnico = tokenServizio();
+  if (isLettura(method) && tecnico) return `Bearer ${tecnico}`;
   return '';
 }
 

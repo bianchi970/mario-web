@@ -17,8 +17,11 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { authAttiva } from '@/lib/auth-mode';
+import { controllaLogin } from '@/lib/firma-login';
 
-const JWT_SECRET      = process.env.JWT_SECRET ?? '';
+// La chiave PUBBLICA dell'Hub: controlla un login, non sa firmarne uno (27/11/2026,
+// lib/firma-login.ts). Fino a quel giorno qui c'era JWT_SECRET, e il VPS poteva firmare.
+const CHIAVE_LOGIN    = process.env.HUB_JWT_PUBLIC_KEY ?? '';
 const IS_PROD          = process.env.NODE_ENV === 'production';
 
 // Route pubbliche anche in online mode
@@ -59,9 +62,9 @@ function conPersona(request: NextRequest, token: string | null) {
 
 export async function middleware(request: NextRequest) {
   if (!authAttiva()) return conPersona(request, null);
-  if (!JWT_SECRET) {
-    // Senza il segreto non si verifica nessuno: si chiude, e lo si dice.
-    console.error('[auth] JWT_SECRET assente: nessun login verificabile, accesso negato a tutti');
+  if (!CHIAVE_LOGIN) {
+    // Senza la chiave non si verifica nessuno: si chiude, e lo si dice.
+    console.error('[auth] HUB_JWT_PUBLIC_KEY assente: nessun login verificabile, accesso negato a tutti');
   }
 
   const { pathname } = request.nextUrl;
@@ -71,8 +74,8 @@ export async function middleware(request: NextRequest) {
   }
 
   const token = request.cookies.get('mario_hub_token')?.value ?? '';
-  if (token && JWT_SECRET) {
-    const { valid, mustChange, expired } = await verifyJWT(token, JWT_SECRET);
+  if (token && CHIAVE_LOGIN) {
+    const { valid, mustChange, expired } = await controllaLogin(token, CHIAVE_LOGIN);
 
     if (valid) {
       if (mustChange && !pathname.startsWith('/change-password')) {
@@ -174,55 +177,6 @@ async function tryRefresh(
   } catch {
     return null;
   }
-}
-
-// ── JWT HS256 verify (Web Crypto API — Edge runtime) ─────────────────────────
-
-async function verifyJWT(
-  token: string,
-  secret: string
-): Promise<{ valid: boolean; mustChange: boolean; expired: boolean }> {
-  const FAIL = { valid: false, mustChange: false, expired: false };
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return FAIL;
-
-    const encoder = new TextEncoder();
-    const key = await crypto.subtle.importKey(
-      'raw',
-      encoder.encode(secret),
-      { name: 'HMAC', hash: 'SHA-256' },
-      false,
-      ['verify'],
-    );
-
-    const sigInput = encoder.encode(`${parts[0]}.${parts[1]}`);
-    const sigBytes = base64urlDecode(parts[2]);
-    const ok       = await crypto.subtle.verify('HMAC', key, sigBytes, sigInput);
-    if (!ok) return FAIL;  // firma non valida → non provare refresh
-
-    const payload = JSON.parse(
-      new TextDecoder().decode(base64urlDecode(parts[1]))
-    ) as { exp?: number; must_change_password?: boolean };
-
-    if (payload.exp && payload.exp * 1000 < Date.now()) {
-      // Firma valida ma token scaduto → candidato per refresh
-      return { valid: false, mustChange: false, expired: true };
-    }
-
-    return { valid: true, mustChange: payload.must_change_password === true, expired: false };
-  } catch {
-    return FAIL;
-  }
-}
-
-function base64urlDecode(b64url: string): ArrayBuffer {
-  const b64  = b64url.replace(/-/g, '+').replace(/_/g, '/');
-  const pad  = b64.length % 4 === 0 ? 0 : 4 - (b64.length % 4);
-  const raw  = atob(b64 + '='.repeat(pad));
-  const buf  = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) buf[i] = raw.charCodeAt(i);
-  return buf.buffer as ArrayBuffer;
 }
 
 // ── Matcher ──────────────────────────────────────────────────────────────────

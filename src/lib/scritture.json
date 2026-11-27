@@ -1,0 +1,29 @@
+{
+  "_": "Le sole scritture che la PWA fa verso l'Hub. UN elenco per due lettori: il proxy della PWA (scritture.ts) e il ponte sul Pi (mario-remote-bridge/client.js), che lo legge da questa copia di mario-web. Percorsi dopo /api/hub/. Perché ognuna c'è, e perché altre NO: scritture.ts.",
+  "brain": ["GET", "POST"],
+  "scritture": [
+    ["POST",   "^auth/.+$"],
+    ["POST",   "^push/.+$"],
+    ["DELETE", "^push/.+$"],
+    ["PATCH",  "^notifications/.+$"],
+    ["DELETE", "^notifications/.+$"],
+    ["PATCH",  "^devices/[^/]+$"],
+    ["DELETE", "^projects/[^/]+/devices/[^/]+$"],
+    ["POST",   "^onboarding/.+$"],
+    ["DELETE", "^onboarding/session/[^/]+$"],
+    ["POST",   "^zwave/(smartstart|exclusion/(start|stop))$"],
+    ["POST",   "^rooms/[^/]+$"],
+    ["PATCH",  "^rooms/[^/]+/[^/]+$"],
+    ["DELETE", "^rooms/[^/]+/[^/]+$"],
+    ["POST",   "^rooms/[^/]+/[^/]+/devices/[^/]+$"],
+    ["DELETE", "^rooms/[^/]+/[^/]+/devices/[^/]+$"],
+    ["POST",   "^users$"],
+    ["PUT",    "^users/[^/]+$"],
+    ["DELETE", "^users/[^/]+$"],
+    ["PATCH",  "^projects/[^/]+/location$"],
+    ["PATCH",  "^projects/[^/]+/emergency-contact$"],
+    ["POST",   "^wireguard/regenerate-qr$"],
+    ["POST",   "^security/state$"],
+    ["PUT",    "^user-prefs/home-layout$"]
+  ]
+}

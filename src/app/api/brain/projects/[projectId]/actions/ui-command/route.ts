@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { personaDa } from '@/lib/persona';
+import { personaDa, tokenPersona } from '@/lib/persona';
+import { tokenServizio } from '@/lib/token-servizio';
 
 const BRAIN_URL = process.env.BRAIN_URL || 'http://localhost:4000';
 const REMOTE_BRIDGE_URL = process.env.REMOTE_BRIDGE_URL || '';
 const BRIDGE_RELAY_TOKEN = process.env.BRIDGE_RELAY_TOKEN || '';
-const HUB_TOKEN = process.env.HUB_TOKEN || '';
 const HUB_ID = process.env.HUB_ID || '';
 
 type RouteContext = {
@@ -140,7 +140,7 @@ async function proxyLocal(projectId: string, payload: JsonObject, persona: Recor
     headers: {
       accept: 'application/json',
       'content-type': 'application/json',
-      authorization: `Bearer ${HUB_TOKEN}`,
+      authorization: `Bearer ${tokenServizio()}`,
       ...persona,
     },
     body: JSON.stringify(payload),
@@ -162,7 +162,9 @@ async function proxyBridge(projectId: string, payload: JsonObject, persona: Reco
     path: `/api/hub/brain/projects/${encodeURIComponent(projectId)}/actions/ui-command`,
     headers: {
       'content-type': 'application/json',
-      authorization: HUB_TOKEN ? `Bearer ${HUB_TOKEN}` : '',
+      // Dal ponte viaggia il login della persona, mai il token tecnico: l'Hub
+      // lo controlla e passa al Brain, che esegue dal Pi (27/11/2026).
+      authorization: `Bearer ${persona['x-mario-persona']}`,
       ...persona,
     },
     body: JSON.stringify(payload),
@@ -190,10 +192,10 @@ async function proxyBridge(projectId: string, payload: JsonObject, persona: Reco
 
 export async function POST(req: NextRequest, { params: paramsPromise }: RouteContext) {
   const context = { params: await paramsPromise };
-  // Verso il Brain parla il servizio col suo segreto, `HUB_TOKEN`: lo stesso del
-  // proxy Brain dell'Hub e degli script. Fino all'1/11/2026 qui c'era
-  // `BRAIN_TOKEN`, un JWT che scadeva il 28/9/2027.
-  const hasProxyAuth = Boolean(HUB_TOKEN);
+  // In casa verso il Brain parla il servizio col suo segreto, `HUB_TOKEN` (fino
+  // all'1/11/2026 era `BRAIN_TOKEN`, un JWT che scadeva il 28/9/2027). Dal
+  // ponte parla la persona: senza il suo login non si comanda (27/11/2026).
+  const hasProxyAuth = REMOTE_BRIDGE_URL ? Boolean(tokenPersona(req)) : Boolean(tokenServizio());
   if (!hasProxyAuth) {
     return authRequiredResponse();
   }

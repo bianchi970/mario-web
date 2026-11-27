@@ -12,11 +12,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { rispostaInoltrata } from '@/lib/inoltrata';
 import { personaDa, tokenPersona } from '@/lib/persona';
+import { tokenServizio } from '@/lib/token-servizio';
 
 const BRAIN_URL          = process.env.BRAIN_URL          || 'http://localhost:4000';
 const REMOTE_BRIDGE_URL  = process.env.REMOTE_BRIDGE_URL  || '';
 const BRIDGE_RELAY_TOKEN = process.env.BRIDGE_RELAY_TOKEN || '';
-const HUB_TOKEN          = process.env.HUB_TOKEN          || '';
 const HUB_ID             = process.env.HUB_ID             || '';
 
 function unavailable() {
@@ -48,7 +48,7 @@ async function proxyLocal(req: NextRequest, path: string[]): Promise<Response> {
   // dall'Hub e il Brain non lo sa leggere (401). Verso il Brain parla il
   // servizio col suo segreto, `HUB_TOKEN`, come il proxy Brain dell'Hub (fino
   // all'1/11/2026 era `BRAIN_TOKEN`, un JWT che scadeva il 28/9/2027).
-  const userToken = HUB_TOKEN;
+  const userToken = tokenServizio();
   const isAi      = AI_BRAIN_PATHS.some(p => path.includes(p));
 
   const upstreamRes = await fetch(`${BRAIN_URL}/api/brain/${path.join('/')}${req.nextUrl.search}`, {
@@ -81,7 +81,8 @@ async function proxyBridge(req: NextRequest, path: string[]): Promise<Response> 
     path:    hubPath,
     headers: {
       'content-type':  req.headers.get('content-type') || 'application/json',
-      'authorization': userToken ? `Bearer ${userToken}` : HUB_TOKEN ? `Bearer ${HUB_TOKEN}` : '',
+      // Dal ponte solo la persona, mai il token tecnico (27/11/2026).
+      'authorization': userToken ? `Bearer ${userToken}` : '',
       ...FONTE_PERSONA,
       ...personaDa(req),
     },

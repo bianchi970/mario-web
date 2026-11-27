@@ -8,9 +8,9 @@ import type {
   Device, Room, HubEvent, Adapter,
   SystemInfo, HubHealth,
 } from './hub-types';
+import { tokenServizio } from './token-servizio';
 
 const HUB_URL            = process.env.HUB_URL            || 'http://localhost:4001';
-const HUB_TOKEN          = process.env.HUB_TOKEN          || '';
 const REMOTE_BRIDGE_URL  = process.env.REMOTE_BRIDGE_URL  || '';
 const BRIDGE_RELAY_TOKEN = process.env.BRIDGE_RELAY_TOKEN || '';
 const DEFAULT_PROJECT_ID = process.env.DEFAULT_PROJECT_ID || 'default';
@@ -24,8 +24,21 @@ function unwrapHubPayload<T>(payload: T | HubEnvelope<T>): T {
   return isHubEnvelope(payload) ? payload.data : payload;
 }
 
-function authHeader(): Record<string, string> {
-  return HUB_TOKEN ? { Authorization: `Bearer ${HUB_TOKEN}` } : {};
+/**
+ * In casa il token tecnico; dal ponte la persona di questa richiesta, che il
+ * middleware ha appena verificato (`x-mario-persona`). Fino al 27/11/2026 anche
+ * dal VPS partiva `HUB_TOKEN`, e il VPS poteva comandare la casa.
+ */
+async function authHeader(): Promise<Record<string, string>> {
+  const tecnico = tokenServizio();
+  if (tecnico) return { Authorization: `Bearer ${tecnico}` };
+  try {
+    const { headers } = await import('next/headers');
+    const persona = (await headers()).get('x-mario-persona');
+    return persona ? { Authorization: `Bearer ${persona}` } : {};
+  } catch {
+    return {};  // fuori da una richiesta: nessuna identità, e l'Hub dirà 401
+  }
 }
 
 async function hubFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -39,7 +52,7 @@ async function hubFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
     ...options,
     headers: {
       'Content-Type': 'application/json',
-      ...authHeader(),
+      ...(await authHeader()),
       ...(options.headers ?? {}),
     },
     cache: 'no-store',
@@ -65,7 +78,7 @@ async function hubFetchBridge<T>(path: string, options: RequestInit = {}): Promi
       method,
       path:    `/api/hub${path}`,
       // Come la strada diretta: chi passa un'Authorization (la persona) vince sul token tecnico.
-      headers: { 'content-type': 'application/json', ...authHeader(), ...(options.headers as Record<string, string> ?? {}) },
+      headers: { 'content-type': 'application/json', ...(await authHeader()), ...(options.headers as Record<string, string> ?? {}) },
       body,
     }),
     signal: AbortSignal.timeout(12_000),

@@ -18,32 +18,15 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { authAttiva } from '@/lib/auth-mode';
 import { controllaLogin } from '@/lib/firma-login';
+import { ePubblico, percorsoAmbiguo } from '@/lib/percorsi';
 
 // La chiave PUBBLICA dell'Hub: controlla un login, non sa firmarne uno (27/11/2026,
 // lib/firma-login.ts). Fino a quel giorno qui c'era JWT_SECRET, e il VPS poteva firmare.
 const CHIAVE_LOGIN    = process.env.HUB_JWT_PUBLIC_KEY ?? '';
 const IS_PROD          = process.env.NODE_ENV === 'production';
 
-// Route pubbliche anche in online mode
-const PUBLIC_PREFIXES = [
-  '/login',
-  '/api/auth/',
-  // `/api/hub/auth/` NON è qui (tolta il 7/11/2026): login, refresh e logout
-  // parlano all'Hub dalle rotte `/api/auth/*`; dal proxy `/api/hub/auth/me`
-  // senza login rispondeva «admin» col token tecnico.
-  '/api/gateway/status',
-  '/api/brain/status',
-  '/_next/',
-  '/favicon.ico',
-  '/mario-ca.crt',
-  '/manifest',
-  '/sw.js',
-  '/icons/',
-  '/screenshots/',
-  '/apple-touch-icon',
-  '/.well-known/',
-  '/logo-mario.png',
-];
+// Le rotte pubbliche, e i percorsi ambigui: `lib/percorsi.ts`. Fino al 6/12/2026
+// qui c'era un elenco di PREFISSI, e `/api/brain/status/..%2Fprojects` passava.
 
 /**
  * La richiesta inoltrata con la persona: il JWT appena verificato (o
@@ -69,7 +52,11 @@ export async function middleware(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
-  if (PUBLIC_PREFIXES.some((p) => pathname.startsWith(p))) {
+  if (percorsoAmbiguo(pathname)) {
+    return NextResponse.json({ error: 'percorso_non_valido' }, { status: 400 });
+  }
+
+  if (ePubblico(pathname)) {
     return conPersona(request, null);
   }
 

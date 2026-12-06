@@ -13,6 +13,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { rispostaInoltrata } from '@/lib/inoltrata';
 import { personaDa, tokenPersona } from '@/lib/persona';
 import { tokenServizio } from '@/lib/token-servizio';
+import { segmentiAmbigui } from '@/lib/percorsi';
 
 const BRAIN_URL          = process.env.BRAIN_URL          || 'http://localhost:4000';
 const REMOTE_BRIDGE_URL  = process.env.REMOTE_BRIDGE_URL  || '';
@@ -105,6 +106,8 @@ async function proxyBridge(req: NextRequest, path: string[]): Promise<Response> 
 }
 
 async function proxy(req: NextRequest, path: string[]): Promise<Response> {
+  // Anche se il middleware l'ha già fermato: qui si ricompone e si risale (6/12/2026).
+  if (segmentiAmbigui(path)) return NextResponse.json({ error: 'percorso_non_valido' }, { status: 400 });
   if (REMOTE_BRIDGE_URL) return proxyBridge(req, path);
   return proxyLocal(req, path);
 }

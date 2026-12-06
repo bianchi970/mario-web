@@ -22,6 +22,7 @@ import { tokenPersona } from '@/lib/persona';
 import { rispostaInoltrata } from '@/lib/inoltrata';
 import { scritturaConsentita } from '@/lib/scritture';
 import { tokenServizio } from '@/lib/token-servizio';
+import { segmentiAmbigui } from '@/lib/percorsi';
 
 const HUB_URL            = process.env.HUB_URL            || 'http://localhost:4001';
 const REMOTE_BRIDGE_URL  = process.env.REMOTE_BRIDGE_URL  || '';
@@ -191,6 +192,10 @@ async function proxyBridge(req: NextRequest, path: string[]): Promise<Response> 
 // ── Dispatcher ───────────────────────────────────────────────────────────────
 
 async function proxyRequest(req: NextRequest, path: string[]): Promise<Response> {
+  // Una barra dentro un segmento aggirerebbe anche `scritturaConsentita` (6/12/2026).
+  if (segmentiAmbigui(path)) {
+    return NextResponse.json({ error: 'percorso_non_valido' }, { status: 400 });
+  }
   if (REMOTE_BRIDGE_URL) {
     // SSE non supportato in modalità bridge (WebSocket relay non streamma)
     // → risponde 503 immediatamente → il client fa fallback a polling

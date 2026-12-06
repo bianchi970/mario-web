@@ -6,11 +6,13 @@ import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import { Eye, EyeOff } from 'lucide-react';
 import { useToast } from '@/components/ui/ToastProvider';
+import { rientroSicuro } from '@/lib/percorsi';
 
 function LoginForm() {
   const router       = useRouter();
   const searchParams = useSearchParams();
-  const from         = searchParams.get('from') ?? '/';
+  // Solo un percorso di questo sito: `?from=//altro.it` portava fuori dopo il login (6/12/2026).
+  const from         = rientroSicuro(searchParams.get('from'));
   const expired      = searchParams.get('expired') === '1';
   const { showToast } = useToast();
 

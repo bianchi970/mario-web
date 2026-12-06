@@ -36,11 +36,16 @@ const MODE_LABELS: Record<SecurityMode, string> = {
   away:     'Fuori casa',
 };
 
+// Ciò che l'Hub fa davvero (`mario-hub/src/core/security-engine.js`): con
+// l'allarme inserito registra movimento, manomissione e batteria scarica, e lo
+// avvisa qui. Non ha zone: le tre modalità fanno la stessa cosa. Fino al
+// 6/12/2026 qui c'era «Perimetro esterno monitorato», che non esiste.
+const INSERITO = 'Movimento e manomissione: li registro e li avviso qui. Le tre modalità oggi fanno la stessa cosa.';
 const MODE_DESC: Record<SecurityMode, string> = {
   disarmed: 'Nessuna sorveglianza attiva',
-  home:     'Perimetro esterno monitorato',
-  night:    'Perimetro + corridoi',
-  away:     'Sorveglianza completa',
+  home:     INSERITO,
+  night:    INSERITO,
+  away:     INSERITO,
 };
 
 function ModeIcon({ mode }: { mode: SecurityMode }) {

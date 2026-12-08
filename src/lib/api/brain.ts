@@ -93,23 +93,6 @@ export async function brainInterpret(
   });
 }
 
-export async function brainLearn(payload: {
-  wrong_phrase: string;
-  correct_phrase: string;
-  correct_entity?: { type: string; id: string; name: string };
-  feedback_type?: 'correction' | 'success' | 'failure';
-  project_id?: string;
-  session_id?: string;
-  execution_id?: string;
-  step_index?: number;
-  outcome?: string;
-}): Promise<{ success: boolean; data: { learned: { wrong_phrase: string; correct_phrase: string; error_type: string } }; error: string | null }> {
-  return fetchAPI('/api/brain/learn', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
 export async function brainDiagnose(
   text: string,
   context: { project_id?: string; devices?: unknown[] },

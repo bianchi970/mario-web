@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { AlertTriangle, CheckCircle, Loader2, Mic, MicOff, RotateCcw, Send, Stethoscope, XCircle } from 'lucide-react';
 import { useConversationSession } from '@/hooks/useConversationSession';
-import { brainInterpret, brainDiagnose, brainLearn, type BrainInterpretResult, type BrainDiagnoseResult } from '@/lib/api/brain';
+import { brainInterpret, brainDiagnose, type BrainInterpretResult, type BrainDiagnoseResult } from '@/lib/api/brain';
 import { executeUiCommand, executeCompoundPlan, getExecution, pollExecution, esitoDetto, esitoPiano, type ExecutionRun } from '@/lib/api/ui-command';
 import ExecutionProgressCard from './ExecutionProgressCard';
 import { parla, taci } from '@/lib/voce';
@@ -105,9 +105,6 @@ export default function NLCommandBar({ projectId, devices = [] }: Props) {
   const [errorMsg, setErrorMsg] = useState('');
   const [hubMsg, setHubMsg] = useState('');
   const [diagnoseResult, setDiagnoseResult] = useState<BrainDiagnoseResult | null>(null);
-  const [correcting, setCorrecting] = useState(false);
-  const [correctionText, setCorrectionText] = useState('');
-  const [correctionDone, setCorrectionDone] = useState(false);
   const [executionRun, setExecutionRun] = useState<ExecutionRun | null>(null);
   const [voiceRecording, setVoiceRecording] = useState(false);
   const [voiceError, setVoiceError] = useState('');
@@ -548,9 +545,6 @@ export default function NLCommandBar({ projectId, devices = [] }: Props) {
     setErrorMsg('');
     setHubMsg('');
     setDiagnoseResult(null);
-    setCorrecting(false);
-    setCorrectionText('');
-    setCorrectionDone(false);
     setExecutionRun(null);
   }
 
@@ -754,51 +748,6 @@ export default function NLCommandBar({ projectId, devices = [] }: Props) {
               className="w-full rounded-xl border border-amber-500/20 bg-amber-500/[0.06] py-1.5 text-xs text-hub-amber active:bg-amber-500/10"
             >
               Riprova i falliti ({executionRun.steps.filter(s => s.status === 'failed' || s.status === 'blocked').length})
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* "Hai sbagliato?" inline (3c) */}
-      {phase === 'success' && result?.dispatchable && (
-        <div className="text-xs">
-          {correctionDone ? (
-            <span className="text-hub-green/70">Grazie, imparato.</span>
-          ) : correcting ? (
-            <div className="flex gap-2 items-center">
-              <input
-                type="text"
-                value={correctionText}
-                onChange={e => setCorrectionText(e.target.value)}
-                placeholder="Cosa intendevi?"
-                className="flex-1 rounded-xl border border-border bg-surface px-2 py-1 text-xs text-text placeholder:text-text-2/50 focus:outline-none"
-              />
-              <button
-                onClick={async () => {
-                  if (!correctionText.trim()) return;
-                  try {
-                    await brainLearn({
-                      wrong_phrase: result.input_text,
-                      correct_phrase: correctionText.trim(),
-                      project_id: projectId,
-                      feedback_type: 'correction',
-                    });
-                  } catch { /* best effort */ }
-                  setCorrectionDone(true);
-                  setTimeout(() => { setCorrecting(false); setCorrectionText(''); setCorrectionDone(false); }, 2000);
-                }}
-                className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-xs text-hub-green"
-              >
-                Invia
-              </button>
-              <button onClick={() => setCorrecting(false)} className="text-text-2/70 hover:text-text">✕</button>
-            </div>
-          ) : (
-            <button
-              onClick={() => setCorrecting(true)}
-              className="text-text-2/60 hover:text-text-2 underline underline-offset-2"
-            >
-              Hai sbagliato?
             </button>
           )}
         </div>

@@ -30,7 +30,6 @@ import NLCommandBar from '@/components/brain/NLCommandBar';
 jest.mock('@/lib/api/brain', () => ({
   brainInterpret: jest.fn(),
   brainDiagnose: jest.fn(),
-  brainLearn: jest.fn(),
 }));
 
 jest.mock('@/lib/api/ui-command', () => ({

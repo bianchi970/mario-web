@@ -38,8 +38,13 @@
  */
 import elenco from './scritture.json';
 
-export const SCRITTURE: Array<[string, RegExp]> = (elenco.scritture as Array<[string, string]>)
-  .map(([m, re]) => [m, new RegExp(re)]);
+// Più quelle SOLO DI CASA (`solo_in_casa`): le ammette questo proxy, non il ponte
+// del VPS, che legge soltanto `scritture` (19/12/2026, la chiave WireGuard).
+const _coppie = (x: unknown) => (Array.isArray(x) ? x : []) as Array<[string, string]>;
+export const SCRITTURE: Array<[string, RegExp]> = [
+  ..._coppie(elenco.scritture),
+  ..._coppie((elenco as { solo_in_casa?: unknown }).solo_in_casa),
+].map(([m, re]) => [m, new RegExp(re)]);
 
 export function scritturaConsentita(method: string, path: string[]): boolean {
   const p = path.join('/');

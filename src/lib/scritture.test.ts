@@ -45,4 +45,11 @@ describe('le scritture che passano', () => {
     expect(scritturaConsentita('POST', p('zwave/reset'))).toBe(false);
     expect(scritturaConsentita('DELETE', p('rooms/default'))).toBe(false);
   });
+
+  // 19/12/2026, R-A3: la chiave privata WireGuard si rigenera solo da casa.
+  test('SC-05 il QR WireGuard: sì da casa (questo proxy), mai fra le scritture del ponte', () => {
+    expect(scritturaConsentita('POST', p('wireguard/regenerate-qr'))).toBe(true);
+    const elenco = require('@/lib/scritture.json');
+    expect(elenco.scritture.some(([, re]: [string, string]) => /wireguard/.test(re))).toBe(false);
+  });
 });

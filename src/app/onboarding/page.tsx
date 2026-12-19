@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import TopBar from '@/components/layout/TopBar';
 import { fetchAPI } from '@/lib/api/client';
-import { executeUiCommand } from '@/lib/api/ui-command';
+import { executeUiCommand, esitoDetto } from '@/lib/api/ui-command';
 import { listRooms } from '@/lib/api/rooms';
 import { useProjectId } from '@/hooks/useProjectId';
 import CosaHoTrovato from '@/components/onboarding/CosaHoTrovato';
@@ -360,8 +360,10 @@ export default function OnboardingPage() {
     if (!deviceId) return;
     const label = cmd === 'turn_on' ? 'ON' : 'OFF';
     try {
-      await executeUiCommand(projectId, { device_id: deviceId, action: cmd, params: {} });
-      setTestLog(l => [...l, `\u2713 ${label} inviato`]);
+      // L'esito com'\u00e8 (19/12/2026, lettura a ritroso H17): \u00ab\u2713 ON inviato\u00bb si
+      // scriveva a ogni risposta, anche simulata o senza conferma del device.
+      const esito = esitoDetto(await executeUiCommand(projectId, { device_id: deviceId, action: cmd, params: {} }));
+      setTestLog(l => [...l, `${esito.fatto ? '\u2713' : '\u26a0'} ${label}: ${esito.frase}`]);
     } catch (err) {
       setTestLog(l => [...l, `\u2717 ${label}: ${err instanceof Error ? err.message : 'errore'}`]);
     }

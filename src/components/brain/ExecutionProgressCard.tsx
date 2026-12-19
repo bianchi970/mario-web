@@ -49,7 +49,9 @@ function stepLabel(step: ExecutionStep): string {
   const action = ACTION_IT[step.action] ?? step.action;
   const count  = step.device_ids?.length ?? 0;
   if (count > 1)    return `${action} (${count} dispositivi)`;
-  if (step.device_id) return `${action} — ${step.device_id}`;
+  // Mai l'id di un device a una persona (D3, 19/12/2026): senza descrizione
+  // resta l'azione.
+  if (step.device_id) return action;
   return action;
 }
 

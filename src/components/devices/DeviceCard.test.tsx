@@ -134,3 +134,49 @@ describe('DeviceCard — la batteria della radio', () => {
     expect(screen.queryByText('77%')).toBeNull();
   });
 });
+
+// 19/12/2026, lettura a ritroso H16: un telefono emette `touchend` E `mouseup`
+// a ogni rilascio, e la stessa luminosità partiva due volte; un errore spariva.
+describe('DeviceCard — il cursore della luce', () => {
+  const dimmer: Device = { ...device, id: 'dim-1', name: 'Luce Tavolo', type: 'light',
+    capabilities: [{ key: 'luce', label: 'Luce', actions: [{ key: 'turn_on', label: 'Accendi' }, { key: 'set_brightness', label: 'Luminosità' }] }] as unknown as Device['capabilities'],
+    state: { brightness: 40 } };
+  const comandi = () => (global.fetch as jest.Mock).mock.calls.filter(([u]) => String(u).includes('ui-command'));
+
+  function renderDimmer() {
+    mockRuolo = 'utente';
+    return render(
+      <ProjectProvider><InstallerModeProvider><OfflineModeProvider>
+        <DeviceCard device={dimmer} rooms={rooms} />
+      </OfflineModeProvider></InstallerModeProvider></ProjectProvider>,
+    );
+  }
+
+  beforeEach(() => {
+    window.localStorage.setItem('mario_project_id', 'proj-1');
+    global.fetch = jest.fn((input: RequestInfo | URL) => {
+      if (String(input).includes('ui-command')) {
+        return Promise.resolve({ ok: false, status: 502, json: async () => ({ error: 'Bad Gateway' }) });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ offline: false }) });
+    }) as jest.Mock;
+  });
+
+  it('CU-H16a un rilascio sul telefono (touchend + mouseup + pointerup) è UN comando', async () => {
+    renderDimmer();
+    const cursore = screen.getByLabelText('Luminosità');
+    fireEvent.change(cursore, { target: { value: '70' } });
+    fireEvent.touchEnd(cursore);
+    fireEvent.mouseUp(cursore);
+    fireEvent.pointerUp(cursore);
+    await waitFor(() => expect(comandi().length).toBe(1));
+  });
+
+  it('CU-H16b un errore si vede, non sparisce', async () => {
+    renderDimmer();
+    const cursore = screen.getByLabelText('Luminosità');
+    fireEvent.change(cursore, { target: { value: '70' } });
+    fireEvent.pointerUp(cursore);
+    expect(await screen.findByRole('status')).toHaveTextContent(/non so se il comando è arrivato/);
+  });
+});

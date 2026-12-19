@@ -145,7 +145,9 @@ async function proxyLocal(projectId: string, payload: JsonObject, persona: Recor
     },
     body: JSON.stringify(payload),
     cache: 'no-store',
-    signal: AbortSignal.timeout(8_000),
+    // Più del Brain, che aspetta l'Hub 10 s (`ATTESA_HUB_MS`): se taglia prima la
+    // PWA, un comando eseguito diventa un errore (19/12/2026, lettura a ritroso C2).
+    signal: AbortSignal.timeout(13_000),
   });
 
   const data = await upstream.json().catch(() => null);
@@ -179,7 +181,8 @@ async function proxyBridge(projectId: string, payload: JsonObject, persona: Reco
       Authorization: `Bearer ${BRIDGE_RELAY_TOKEN}`,
     },
     body: JSON.stringify(relayPayload),
-    signal: AbortSignal.timeout(10_000),
+    // Più del ponte (14 s), che è più del Brain (10 s).
+    signal: AbortSignal.timeout(16_000),
   });
 
   const data = await upstream.json().catch(() => null);

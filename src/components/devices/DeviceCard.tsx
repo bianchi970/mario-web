@@ -8,7 +8,7 @@ import Badge, { deviceTypeBadge } from '@/components/ui/Badge';
 import StatusDot from '@/components/ui/StatusDot';
 import CommandButton from './CommandButton';
 import { fetchAPI } from '@/lib/api/client';
-import { executeUiCommand } from '@/lib/api/ui-command';
+import { executeUiCommand, esitoDetto } from '@/lib/api/ui-command';
 import { useInstallerMode } from '@/context/InstallerModeContext';
 import { useGestisce } from '@/hooks/useGestisce';
 import { dice, sa } from '@/lib/capacita';
@@ -153,6 +153,7 @@ export default function DeviceCard({ device, rooms = [], batteriaDellaRadio }: {
   const gestisce = useGestisce();
 
   const [displayName, setDisplayName] = useState(device.name);
+  const [esitoLuce, setEsitoLuce]     = useState('');
   const [editing, setEditing]         = useState(false);
   const [inputVal, setInputVal]       = useState(device.name);
   const [saving, setSaving]           = useState(false);
@@ -161,6 +162,12 @@ export default function DeviceCard({ device, rooms = [], batteriaDellaRadio }: {
   const [displayRoom, setDisplayRoom] = useState<string>(device.room_id ?? '');
   const [savingRoom, setSavingRoom]   = useState(false);
   const [brightness, setBrightness]   = useState<number>(() => (device.state?.brightness as number ?? 100));
+  function mandaLuce(val: number) {
+    setEsitoLuce('');
+    executeUiCommand(device.project_id, { device_id: device.id, action: 'set_brightness', params: { brightness: val } })
+      .then((r) => { const e = esitoDetto(r); if (!e.fatto) setEsitoLuce(e.frase); })
+      .catch((err) => setEsitoLuce(err instanceof Error ? err.message : 'Non sono riuscito a regolare la luce.'));
+  }
 
   async function handleRoomChange(e: React.ChangeEvent<HTMLSelectElement>) {
     const roomId = e.target.value;
@@ -255,28 +262,18 @@ export default function DeviceCard({ device, rooms = [], batteriaDellaRadio }: {
             max={100}
             value={brightness}
             onChange={e => setBrightness(Number(e.target.value))}
-            onMouseUp={e => {
-              const val = Number((e.target as HTMLInputElement).value);
-              void executeUiCommand(device.project_id, {
-                device_id: device.id,
-                action: 'set_brightness',
-                params: { brightness: val },
-              }).catch(() => {});
-            }}
-            onTouchEnd={e => {
-              const val = Number((e.target as HTMLInputElement).value);
-              void executeUiCommand(device.project_id, {
-                device_id: device.id,
-                action: 'set_brightness',
-                params: { brightness: val },
-              }).catch(() => {});
-            }}
+            // Un rilascio, un comando (19/12/2026, lettura a ritroso H16): con
+            // `onMouseUp` E `onTouchEnd` un telefono mandava la stessa
+            // luminosità due volte, e un errore spariva in un catch vuoto.
+            onPointerUp={e => mandaLuce(Number((e.target as HTMLInputElement).value))}
+            onKeyUp={e => { if (/^Arrow|^Page|^Home$|^End$/.test(e.key)) mandaLuce(Number((e.target as HTMLInputElement).value)); }}
             className="flex-1 accent-hub-accent"
             aria-label="Luminosità"
           />
           <span className="text-xs text-hub-muted w-8 text-right">{brightness}%</span>
         </div>
       )}
+      {esitoLuce && <p className="text-xs text-hub-amber" role="status">{esitoLuce}</p>}
 
       {device.type === 'camera' ? (
         <CameraState state={device.state as Record<string, unknown>} />

@@ -109,6 +109,16 @@ export default function NLCommandBar({ projectId, devices = [] }: Props) {
   const [voiceRecording, setVoiceRecording] = useState(false);
   const [voiceError, setVoiceError] = useState('');
   const stopPollRef = useRef<AbortController | null>(null);
+  // «Spengo X» a voce si dice DOPO l'esito, non prima (19/12/2026, lettura a
+  // ritroso B5): detto prima, un comando fallito restava «Spengo X» nelle
+  // orecchie, e l'errore stava solo sullo schermo, che chi parla non guarda.
+  const fraseDopoRef = useRef<string | null>(null);
+  function parlaEsito(fatto: boolean, frase: string) {
+    const prima = fraseDopoRef.current;
+    fraseDopoRef.current = null;
+    if (prima === null) return;               // niente in attesa: già detto
+    parla(fatto ? prima : frase || 'Non ci sono riuscito.');
+  }
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef   = useRef<Blob[]>([]);
   const voiceTimeoutRef  = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -303,10 +313,11 @@ export default function NLCommandBar({ projectId, devices = [] }: Props) {
       const r = await brainInterpret(cmd, { project_id: projectId, devices, session_id: sessionId });
       setResult(r);
       segnaAttesa(r);
-      parla(fraseDa(r));
       const canDispatch = r.dispatchable || _isCompoundDispatchable(r);
+      const eseguo = canDispatch && !(r.requires_confirmation || r.risk === 'high');
+      if (eseguo) fraseDopoRef.current = fraseDa(r); else parla(fraseDa(r));
       if (!canDispatch) { setPhase('preview'); return; }
-      if (r.requires_confirmation || r.risk === 'high') { setPhase('preview'); }
+      if (!eseguo) { setPhase('preview'); }
       else { await dispatch(r); }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Errore interpretazione');
@@ -334,13 +345,14 @@ export default function NLCommandBar({ projectId, devices = [] }: Props) {
       const r = await brainInterpret(trimmed, { project_id: projectId, devices, session_id: sessionId, ...(daVoce ? { origine: 'voce' } : {}) });
       setResult(r);
       segnaAttesa(r);
-      parla(fraseDa(r));
       const canDispatch = r.dispatchable || _isCompoundDispatchable(r);
+      const eseguo = canDispatch && !(r.requires_confirmation || r.risk === 'high');
+      if (eseguo) fraseDopoRef.current = fraseDa(r); else parla(fraseDa(r));
       if (!canDispatch) {
         setPhase('preview');
         return;
       }
-      if (r.requires_confirmation || r.risk === 'high') {
+      if (!eseguo) {
         setPhase('preview');
       } else {
         await dispatch(r);
@@ -398,6 +410,7 @@ export default function NLCommandBar({ projectId, devices = [] }: Props) {
     if (!r.dispatchable || !deviceId || !action) {
       setHubMsg('Nessun comando da eseguire.');
       setPhase('success');
+      fraseDopoRef.current = null;
       return;
     }
     setPhase('confirming');
@@ -409,9 +422,11 @@ export default function NLCommandBar({ projectId, devices = [] }: Props) {
       }));
       setHubMsg(esito.frase);
       setPhase(esito.fatto ? 'success' : 'error');
+      parlaEsito(esito.fatto, esito.frase);
     } catch (err) {
       setHubMsg(err instanceof Error ? err.message : 'Errore hub');
       setPhase('error');
+      parlaEsito(false, 'Qualcosa è andato storto: non so se il comando è arrivato.');
     }
   }
 
@@ -455,6 +470,7 @@ export default function NLCommandBar({ projectId, devices = [] }: Props) {
       try { sessionStorage.removeItem(execKey); } catch { /* */ }
       setHubMsg(err instanceof Error ? err.message : 'Errore esecuzione');
       setPhase('error');
+      parlaEsito(false, 'Qualcosa è andato storto: non so se il comando è arrivato.');
     } finally {
       stopPollRef.current = null;
     }
@@ -467,6 +483,7 @@ export default function NLCommandBar({ projectId, devices = [] }: Props) {
     const esito = esitoPiano(run);
     setHubMsg(esito.frase);
     setPhase(esito.fatto ? 'success' : 'error');
+    parlaEsito(esito.fatto, esito.frase);
   }
 
   async function retryFailed() {

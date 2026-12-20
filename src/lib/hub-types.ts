@@ -16,6 +16,13 @@ export interface Device {
   // Chi parla per il device (il nodo di un canale: `4-ep1` → `4`), se la sua
   // lingua lo dichiara. Lo dice l'Hub; qui non si ricava dall'id.
   radio?: string | null;
+  // Un oggetto fisico e le cose che comanda (Hub, `core/composizione.js`,
+  // 20/12/2026): chi abita vede le COSE; la scatola di un modulo e la misura che
+  // è parte di un termostato le porta la loro cosa.
+  ruolo?: 'cosa' | 'dispositivo' | 'parte';
+  parte_di?: string;
+  dispositivo?: { id: string; name: string | null };
+  altri_nomi?: string[];
   // Oggetti `{ key, label, actions, letture }` o parole: si leggono con
   // `@/lib/capacita`, mai come stringhe.
   capabilities: CapacitaDallHub[];

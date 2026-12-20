@@ -138,15 +138,10 @@ function SensorState({
   );
 }
 
-export default function DeviceCard({ device, rooms = [], batteriaDellaRadio }: {
-  device: Device; rooms?: Room[];
-  // La batteria è della radio: un canale (`4-ep1`) non la porta più nella sua
-  // riga dall'1/11/2026, e la scheda la mostra da chi la porta.
-  batteriaDellaRadio?: number;
-}) {
-  const stato: Record<string, unknown> = typeof batteriaDellaRadio === 'number' && !('battery' in (device.state ?? {}))
-    ? { ...(device.state ?? {}), battery: batteriaDellaRadio }
-    : (device.state ?? {});
+export default function DeviceCard({ device, rooms = [] }: { device: Device; rooms?: Room[] }) {
+  // La batteria della radio la porta già la cosa: la mette l'Hub
+  // (`core/composizione.js`, 20/12/2026), non la si cerca qui.
+  const stato: Record<string, unknown> = device.state ?? {};
   const icon = DEVICE_ICONS[device.type] ?? '◈';
   const lastSeen = formatLastSeen(device.last_seen ?? device.connectivity?.last_seen);
   const { installerMode } = useInstallerMode();

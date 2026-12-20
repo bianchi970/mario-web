@@ -29,7 +29,12 @@ export async function listDevices(projectId: string, signal?: AbortSignal): Prom
 
   console.log('[devices] projectId=%s endpoint=%s status=%s', trimmedProjectId, url, 200);
   const data = unwrapPayload<{ devices?: Device[] } | null>(payload as { devices?: Device[] } | null);
-  return Array.isArray(data?.devices) ? data.devices : [];
+  return soloCose(Array.isArray(data?.devices) ? data.devices : []);
+}
+
+/** Le cose: la scatola di un modulo e la parte di un termostato non si mostrano a chi abita. */
+export function soloCose(devices: Device[]): Device[] {
+  return devices.filter((d) => !d.ruolo || d.ruolo === 'cosa');
 }
 
 export async function getDevice(deviceId: string): Promise<Device | null> {

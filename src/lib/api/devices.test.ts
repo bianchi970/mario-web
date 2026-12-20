@@ -1,4 +1,4 @@
-import { getDevice } from './devices';
+import { getDevice, listDevices } from './devices';
 
 // 13/11/2026, Romeo: la scheda del sensore d'acqua si apriva vuota — niente
 // nome, niente stanza, «Offline», «Invalid Date». L'Hub risponde
@@ -40,5 +40,25 @@ describe('getDevice', () => {
   it('DV-02 un device che non c\'è è null', async () => {
     rispondi(404, { success: false, data: null, error: { code: 'NOT_FOUND' } });
     await expect(getDevice('nessuno')).resolves.toBeNull();
+  });
+});
+
+// 20/12/2026, Romeo: un oggetto fisico, le cose che comanda. Il modulo `2`
+// («Dispositivo Soggiorno», detto «acceso») stava accanto alle due luci che
+// comanda, e la valvola compariva tre volte. L'Hub dice il ruolo di ogni voce.
+describe('listDevices', () => {
+  const fetchOriginale = global.fetch;
+  beforeEach(() => { jest.spyOn(console, 'log').mockImplementation(() => {}); });
+  afterEach(() => { global.fetch = fetchOriginale; jest.restoreAllMocks(); });
+
+  it('UD-01 si mostrano le cose: niente scatola del modulo, niente parte del termostato', async () => {
+    const voce = (id: string, ruolo?: string) => ({ id, project_id: 'default', name: id, type: 't', protocol: 'zwave', online: true,
+      state: {}, capabilities: [], created_at: '', ...(ruolo ? { ruolo } : {}) });
+    rispondi(200, { success: true, data: { devices: [
+      voce('2', 'dispositivo'), voce('2-ep1', 'cosa'), voce('2-ep2', 'cosa'),
+      voce('5', 'dispositivo'), voce('5-ep1', 'cosa'), voce('5-ep2', 'parte'), voce('zigbee-vecchio'),
+    ] } });
+    const ids = (await listDevices('default')).map((d) => d.id);
+    expect(ids).toEqual(['2-ep1', '2-ep2', '5-ep1', 'zigbee-vecchio']);
   });
 });

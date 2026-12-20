@@ -107,8 +107,8 @@ describe('DeviceCard — room assignment', () => {
   });
 });
 
-// 1/11/2026: la batteria è della radio, e la riga di un canale (`4-ep1`) non la
-// porta più. La scheda del canale la mostra da chi la porta: nessun dato perso.
+// La batteria è della radio, e dal 20/12/2026 l'Hub la riporta sulla cosa
+// (`core/composizione.js`): la scheda la mostra dallo stato, senza cercarla.
 describe('DeviceCard — la batteria della radio', () => {
   beforeEach(() => {
     window.localStorage.setItem('mario_project_id', 'proj-1');
@@ -117,21 +117,15 @@ describe('DeviceCard — la batteria della radio', () => {
   afterEach(() => { jest.resetAllMocks(); window.localStorage.clear(); });
 
   const canale: Device = { ...device, id: '4-ep1', name: 'Caldaia', type: 'sensor', radio: '4', state: { temperature: 21 } };
-  const scheda = (d: Device, b?: number) => render(
+  const scheda = (d: Device) => render(
     <ProjectProvider><InstallerModeProvider><OfflineModeProvider>
-      <DeviceCard device={d} batteriaDellaRadio={b} />
+      <DeviceCard device={d} />
     </OfflineModeProvider></InstallerModeProvider></ProjectProvider>,
   );
 
-  it('un canale mostra la batteria della sua radio', () => {
-    scheda(canale, 77);
+  it('un canale mostra la batteria che l\'Hub gli ha riportato', () => {
+    scheda({ ...canale, state: { temperature: 21, battery: 77 } });
     expect(screen.getByText('77%')).toBeInTheDocument();
-  });
-
-  it('una batteria detta dal device stesso vince', () => {
-    scheda({ ...canale, state: { temperature: 21, battery: 50 } }, 77);
-    expect(screen.getByText('50%')).toBeInTheDocument();
-    expect(screen.queryByText('77%')).toBeNull();
   });
 });
 
